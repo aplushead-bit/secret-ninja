@@ -12,7 +12,7 @@ This report records engineering work and the limits of the checks. It is not a l
 
 ## 1. Scope and evidence
 
-The review covered the current Node.js game server, PostgreSQL persistence layer, all game state transitions, the mobile/desktop frontend, host controls, recovery, and the mission library.
+The review covered the current Node.js game server, PostgreSQL persistence layer, all game state transitions, the mobile/desktop frontend, host controls, recovery, and the mission library. Node.js 24.24.0 was used for testing and is pinned for deployment.
 
 | Suite | Passing checks | What it tests |
 |---|---:|---|

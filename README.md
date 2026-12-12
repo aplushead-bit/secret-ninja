@@ -34,7 +34,7 @@ Automated and browser interaction results, scope, and limitations are documented
 
 ## Development
 
-Node.js 22 or newer.
+Node.js **24.24.0**, pinned to the version used for this release's tests.
 
 ~~~sh
 npm ci
