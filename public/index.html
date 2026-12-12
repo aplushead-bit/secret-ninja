@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10151f">
+  <meta name="description" content="Dillon's Secret Ninja. A party, a secret target, and a mission only you know. Join in your browser.">
+  <title>Dillon's Secret Ninja</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to the game</a>
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="wordmark" href="#main" aria-label="Dillon's Secret Ninja — game">
+        <svg class="brand-symbol" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 43 14v21L24 46 5 35V14Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 18h24v11H12z" fill="currentColor"/><path d="m16 21 6 2-6 2m16-4-6 2 6 2" fill="none" stroke="#10151f" stroke-width="2"/><path d="m14 35 10-4 10 4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <span>DILLON'S <span class="wordmark-sub">SECRET NINJA</span></span>
+      </a>
+      <nav aria-label="Page navigation"><a href="#how-to-play">How to play</a><a href="#host-tools">Host</a></nav>
+    </header>
+
+    <main id="main" tabindex="-1">
+      <div class="hero">
+        <p class="eyebrow"><span class="tiny-star" aria-hidden="true">✦</span> THE GAME INSIDE THE PARTY</p>
+        <h1><span class="hero-owner">Dillon's</span> SECRET <span class="outline-word">NINJA.</span></h1>
+        <div class="hero-bottom"><p>The party has a plot twist.<br><strong>Your next conversation could be your last.</strong></p><span class="hero-stamp" aria-hidden="true">STAY SOCIAL.<br>STAY SUSPICIOUS.</span></div>
+      </div>
+
+      <div class="session-strip" aria-label="Game status">
+        <span class="status-pill" id="phase-label">Connecting</span>
+        <p id="player-count">Checking in with headquarters…</p>
+        <span class="connection-label" id="connection-label">Connecting</span>
+      </div>
+      <div id="connection-banner" class="notice notice-warning" role="status" hidden><p id="connection-message"></p><button id="reconnect-button" type="button" class="button button-small button-quiet">Reconnect</button></div>
+      <div id="storage-warning" class="notice notice-warning" hidden><p>Your browser cannot save your sign-in. Keep this tab open and save your recovery code after joining.</p></div>
+      <div id="error-banner" class="notice notice-error" role="alert" hidden><p id="error-message"></p><button id="retry-button" type="button" class="button button-small button-quiet" hidden>Retry last action</button><button id="dismiss-error" type="button" class="text-button">Dismiss message</button></div>
+      <p id="announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+
+      <div class="game-layout">
+        <div class="game-primary">
+          <section id="loading-panel" class="panel loading-panel" aria-labelledby="loading-title"><p class="eyebrow">ESTABLISHING A SECURE-ISH CONNECTION</p><h2 id="loading-title">Your mission awaits.</h2><p>Connecting to the party. If the game has been asleep, waking up can take a moment.</p></section>
+
+          <section id="join-panel" class="panel entry-panel" aria-labelledby="join-heading" hidden>
+            <div class="panel-topline"><span class="eyebrow">FIELD AGENT CHECK-IN</span><span class="number-tag" aria-hidden="true">01</span></div>
+            <h2 id="join-heading">Come for the party.<br>Stay for the intrigue.</h2>
+            <p>One target. One secret mission. A room full of people you probably shouldn't trust.</p>
+            <form id="join-form">
+              <label for="player-name">What should we call you?</label>
+              <p class="field-hint" id="name-hint">Use a name people at the party will recognize. Add an initial if someone shares your name.</p>
+              <input id="player-name" name="name" autocomplete="nickname" maxlength="40" aria-describedby="name-hint" required>
+              <button class="button button-primary button-wide" type="submit" data-mutation>I'm in. Give me a mission <span aria-hidden="true">↗</span></button>
+            </form>
+            <p class="fine-print">No download. No account. Join whenever you arrive.</p>
+          </section>
+
+          <section id="closed-panel" class="panel" aria-labelledby="closed-heading" hidden><p class="eyebrow">GUEST LIST CLOSED</p><h2 id="closed-heading">The ninjas are already in.</h2><p>Dillon has closed new entries. Ask him if you'd like to join, or recover your existing player below.</p></section>
+
+          <section id="waiting-panel" class="panel" aria-labelledby="waiting-heading" hidden>
+            <div class="panel-topline"><p class="eyebrow">YOU'RE ON THE LIST</p><span class="status-pill status-light">Standing by</span></div>
+            <h2 id="waiting-heading">Welcome, <span id="waiting-name"></span>.</h2><p>Your secret assignment will appear here when Dillon starts the game. In the meantime, mingle. Look innocent.</p>
+            <div class="waiting-mark" aria-hidden="true"><span>?</span><span>?</span><span>?</span></div><p class="muted">You don't need to keep this screen open. Return in the same browser when you're ready.</p>
+          </section>
+
+          <section id="mission-panel" class="panel mission-panel" aria-labelledby="mission-heading" hidden>
+            <div class="panel-topline"><h2 id="mission-heading" class="eyebrow">YOUR CLASSIFIED ASSIGNMENT</h2><button id="privacy-button" class="text-button" type="button" aria-controls="classified-content" aria-expanded="true">Hide mission</button></div>
+            <p id="paused-message" class="inline-notice" hidden>Game paused. Keep mingling; claims resume when Dillon restarts play.</p>
+            <div id="classified-content">
+              <p class="target-label">Your target</p><p id="target-name" class="target-name"></p>
+              <div class="mission-divider"><span aria-hidden="true">✦</span><span>THE MISSION</span><span aria-hidden="true">✦</span></div>
+              <p id="mission-text" class="mission-text"></p>
+            </div>
+            <div id="privacy-cover" class="privacy-cover" hidden><span class="privacy-glyph" aria-hidden="true">◇</span><p>Mission concealed.</p><p class="muted">Select “Show mission” when the coast is clear.</p></div>
+            <div id="assignment-changed" class="inline-notice" hidden>Your assignment changed. Check the new target and mission before making a claim.</div>
+            <button id="claim-button" class="button button-primary button-wide" type="button" data-mutation>Mission accomplished <span aria-hidden="true">↗</span></button>
+            <p id="claim-hint" class="field-hint">Quietly tell your target. They confirm on their phone before you're credited.</p>
+            <button id="cancel-claim-button" class="button button-quiet button-wide" type="button" data-mutation hidden>Cancel pending claim</button>
+            <button id="swap-button" class="text-button mission-swap" type="button" data-mutation>Need a different mission?</button>
+            <p class="mission-note">Words can be spoken, signed, typed, or communicated with an aid. A comfortable way to play comes first.</p>
+          </section>
+
+          <section id="last-player-panel" class="panel survivor-panel" aria-labelledby="last-player-heading" hidden><p class="eyebrow">STILL IN THE SHADOWS</p><h2 id="last-player-heading">Last ninja standing.<br>For now.</h2><p id="last-player-description">New arrivals can still shake things up. Dillon will close the game and announce the final results.</p></section>
+
+          <section id="out-panel" class="panel" aria-labelledby="out-heading" hidden><p class="eyebrow" id="out-eyebrow">YOUR COVER IS BLOWN</p><h2 id="out-heading">Well played, ninja.</h2><p id="out-description">You're out of this round. Keep your assassin's identity and assignments secret, then enjoy the party.</p><p class="score-line">Your confirmed eliminations <strong id="out-score">0</strong></p></section>
+
+          <section id="ended-panel" class="panel finale-panel" aria-labelledby="ended-heading" hidden><p class="eyebrow">THE DEBRIEF</p><h2 id="ended-heading">A night of<br>excellent deception.</h2><p id="winner-text"></p><p id="survivor-text"></p><p class="finale-credit">Created by Dillon. Made legendary by you.</p></section>
+
+          <section id="incoming-panel" class="panel incoming-panel" aria-labelledby="incoming-heading" hidden><p class="eyebrow">SOMEONE'S MAKING A CLAIM</p><h2 id="incoming-heading">Did they get you?</h2><div id="incoming-list"></div></section>
+
+          <section id="player-tools" class="panel compact-panel" aria-labelledby="player-tools-heading" hidden>
+            <h2 id="player-tools-heading" class="section-title">Your agent kit</h2><p id="personal-score" class="muted"></p>
+            <details id="recovery-details"><summary>Save your recovery code</summary><p>If you switch phones or lose this tab, use your name and this code to get your player back. Keep it private.</p><label for="my-recovery-code">Your private recovery code</label><div class="copy-row"><input id="my-recovery-code" type="text" readonly autocomplete="off" spellcheck="false"><button id="copy-code" class="button button-quiet" type="button">Copy</button></div><p id="recovery-unavailable" hidden>Ask Dillon to generate a recovery code in host controls.</p></details>
+            <button id="leave-button" class="text-button" type="button" data-mutation>Leaving the party?</button>
+          </section>
+
+          <details id="recover-panel" class="panel compact-panel" hidden><summary>Already joined? Recover your player</summary><p>Use your original name and the private code saved in your agent kit. Need help? Ask Dillon.</p><form id="recover-form"><label for="recover-name">Player name</label><input id="recover-name" name="name" autocomplete="nickname" maxlength="40" required><label for="recovery-code">Private recovery code</label><input id="recovery-code" name="recoveryCode" autocomplete="off" spellcheck="false" autocapitalize="characters" required><button type="submit" class="button button-quiet button-wide" data-mutation>Recover my player</button></form></details>
+        </div>
+
+        <aside class="game-sidebar" aria-label="Scores and game guide">
+          <section class="panel leaderboard-panel" aria-labelledby="leaderboard-heading"><div class="panel-topline"><h2 id="leaderboard-heading" class="section-title">The leaderboard</h2><span class="small-label">CONFIRMED ONLY</span></div><p class="muted leaderboard-intro">Good company. Questionable intentions.</p><ol id="leaderboard" class="leaderboard"></ol><p id="empty-board" class="empty-board">No agents yet.<br>Be the first to make an entrance.</p><p class="fine-print">Ties share a rank. Everyone still in at the end is a survivor.</p></section>
+          <section id="how-to-play" class="panel guide-panel" aria-labelledby="guide-heading"><p class="eyebrow">THE ART OF LOOKING INNOCENT</p><h2 id="guide-heading" class="section-title">Three moves. Endless suspicion.</h2><ol class="steps"><li><span class="step-num" aria-hidden="true">01</span><div><h3>Meet your target.</h3><p>Find your person. Keep the mission to yourself.</p></div></li><li><span class="step-num" aria-hidden="true">02</span><div><h3>Make your move.</h3><p>Steer the conversation toward your mission. Don't simply ask them to repeat your secret word.</p></div></li><li><span class="step-num" aria-hidden="true">03</span><div><h3>Inherit the intrigue.</h3><p>Quietly tell them “you're out,” submit your claim, and wait for their confirmation. Their assignment becomes yours.</p></div></li></ol></section>
+          <details class="panel compact-panel" id="accessibility-help"><summary>Fair play & accessibility</summary><p>This is an opt-in social game. No unwanted contact, pressure, alcohol challenges, unsafe acts, or private-photo requests. Anyone can decline.</p><p>Communicate by speech, text, sign, or assistive technology. You can swap a mission without a penalty. Ask Dillon for an equivalent task or help using the game.</p><p>There are no timed responses. Keyboard navigation, zoom, and reduced motion are supported. Your device's reduced-motion preference is respected automatically.</p><label class="checkbox-label"><input id="motion-toggle" type="checkbox"> Reduce decorative motion</label><p>If something is inaccessible or a claim is disputed, ask Dillon at the party. Please keep other players' assignments private.</p></details>
+        </aside>
+      </div>
+
+      <details id="host-tools" class="panel host-panel"><summary>Host controls <span class="muted">· For Dillon</span></summary>
+        <div id="host-login"><p>Use the private host password set for this party.</p><form id="host-form"><label for="host-pin">Host password</label><input id="host-pin" name="pin" type="password" autocomplete="current-password" required><button class="button button-quiet" type="submit" data-mutation>Unlock host controls</button></form></div>
+        <div id="host-dashboard" hidden><div class="panel-topline"><h2 class="section-title">Headquarters</h2><button id="host-logout" class="text-button" type="button">Lock controls</button></div><p id="host-status" class="muted"></p><div class="host-actions"><button id="start-button" class="button button-primary" type="button" data-mutation>Start game</button><button id="pause-button" class="button button-quiet" type="button" data-mutation>Pause game</button><button id="joins-button" class="button button-quiet" type="button" data-mutation>Close new entries</button><button id="end-button" class="button button-quiet" type="button" data-mutation>End game</button></div><h3>Player support</h3><p class="muted">Remove a departing player or generate a recovery code if they lose access. Assignments stay private so you can play too.</p><ul id="host-players" class="host-players"></ul><div id="host-recovery-result" class="notice" hidden><p id="host-recovery-message"></p><label for="host-recovery-code">Player's new recovery code</label><input id="host-recovery-code" readonly autocomplete="off"><button id="hide-host-recovery" class="text-button" type="button">Hide recovery code</button></div><div class="host-reset"><h3>Start a fresh round</h3><p>Reset clears players, scores, and assignments. Keep the current results before resetting.</p><button id="reset-button" class="button button-danger" type="button" data-mutation>Reset this round</button></div></div>
+      </details>
+      <noscript><section class="panel"><h2>JavaScript is needed to play</h2><p>Enable JavaScript in your browser, or ask Dillon to help you take part.</p></section></noscript>
+    </main>
+    <footer class="site-footer"><p>DILLON'S SECRET NINJA</p><p>Good friends. Better alibis.</p><a href="#accessibility-help">Need a hand? Ask Dillon.</a></footer>
+  </div>
+  <dialog id="confirm-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description"><form method="dialog" id="dialog-form"><p class="eyebrow">A QUICK CHECK</p><h2 id="dialog-title"></h2><p id="dialog-description"></p><div id="reset-confirm-field" hidden><label for="dialog-confirm-text">Type RESET to start a fresh round</label><input id="dialog-confirm-text" autocomplete="off" spellcheck="false"></div><div class="dialog-actions"><button id="confirm-cancel" class="button button-quiet" type="button">Cancel</button><button id="confirm-action" class="button button-primary" type="submit">Confirm</button></div></form></dialog>
+</body>
+</html>

@@ -1,19 +1,189 @@
-const http=require('http'),crypto=require('crypto'),{Pool}=require('pg');
-const pool=new Pool({connectionString:process.env.DATABASE_URL});
-const words='penguin,ant arctica,lamborghini,microwave,dinosaur,napoleon,pineapple,helicopter,conspiracy,unbelievable,classified,bankruptcy,volcano,octopus,spaceship,waffles,unicorn,parachute,watermelon,spaghetti,dragon,mermaid,igloo,platypus,accordion,mosquito,asparagus,marshmallow,fireworks,disco,karaoke,superhero,detective,astronaut,robot,teleportation,gingerbread,snowman,flamingo,crocodile,espresso,lasagna,magician,treasure,glitter,boomerang,skateboard,rollercoaster,submarine,thunderstorm,moonlight,cheesecake,pretzel,broccoli,coconut,blueberry,tornado,earthquake,galaxy,meteor,alien,werewolf,vampire,zombie,ghost,witch,wizard,castle,princess,knight,pirate,ninja,samurai,monopoly,champion,Olympics,marathon,baseball,basketball,football,tennis,golf,hockey,volleyball,bowling,origami,saxophone,trumpet,guitar,piano,violin,drums,banjo,ukulele,opera,ballet,musical,comedy,documentary,cartoon,waterfall,desert,mountain,rainforest,beach,island,airport,passport,suitcase,roadtrip,cruise,hotdog,popcorn,pancakes,burrito,taco,nachos,guacamole,pizza,bagel,muffin,cupcake,donut,cinnamon,vanilla,chocolate,caramel,peppermint'.replace('ant arctica','antarctica').split(',').map(w=>'Get your target to say “'+w+'” without asking them to repeat it.');
-const actions=['give you a high-five','give you a fist bump','show you a photo on their phone','recommend a movie','tell you a joke','draw a star on paper','show you a dance move','check the weather','give a thumbs-up','introduce you to another guest','challenge you to a game','name three colors','recommend a song','show you their favorite emoji','tell you their favorite pizza topping','name a fictional character','hum a tune','name a country','recommend a restaurant','tell you a childhood memory','spell their first name aloud','name a board game','make a paper airplane','describe their dream vacation','name a superhero','recommend a TV show','name three animals','guess your favorite color','name a breakfast food','tell you a fun fact'].map(a=>'Get your target to '+a+'.');
-const missions=[...words,...actions], pick=a=>a[crypto.randomInt(a.length)], token=()=>crypto.randomBytes(24).toString('hex');
-const fresh=()=>({players:[],started:false,ended:false,pending:[]});
-async function init(){await pool.query('CREATE TABLE IF NOT EXISTS ninja_state (id integer PRIMARY KEY, data jsonb NOT NULL)');await pool.query('INSERT INTO ninja_state VALUES (1,$1) ON CONFLICT DO NOTHING',[JSON.stringify(fresh())]);}
-function active(s){return s.players.filter(p=>p.status==='alive')}
-function insert(s,p){let a=active(s).filter(x=>x.id!==p.id);p.status='alive';p.mission=pick(missions);if(!a.length){p.target=null;return}if(a.length===1){a[0].target=p.id;a[0].mission=pick(missions);p.target=a[0].id;return}let h=pick(a);p.target=h.target;p.mission=h.mission;h.target=p.id;h.mission=pick(missions);s.pending=s.pending.filter(q=>q.from!==h.id);}
-function remove(s,p,status){let h=active(s).find(x=>x.target===p.id&&x.id!==p.id);if(h){h.target=p.target===h.id?null:p.target;h.mission=p.mission}p.status=status;p.target=null;p.mission=null;s.pending=s.pending.filter(q=>q.from!==p.id&&q.to!==p.id);}
-function view(s,p,host){let a=active(s),t=p&&s.players.find(x=>x.id===p.target);return {started:s.started,ended:s.ended,alive:a.length,joined:s.players.length,me:p?{name:p.name,status:p.status,kills:p.kills,target:t?.name||null,mission:t?p.mission:null,request:s.pending.some(q=>q.from===p.id),incoming:s.pending.filter(q=>q.to===p.id).map(q=>({id:q.id,name:s.players.find(x=>x.id===q.from)?.name}))}:null,board:s.players.map(x=>({name:x.name,kills:x.kills,status:s.ended||host?x.status:undefined,id:host?x.id:undefined})).sort((a,b)=>b.kills-a.kills)}}
-async function api(req,res){let raw='';for await(const c of req){raw+=c;if(raw.length>12000)throw Error('Request too large')}let b=JSON.parse(raw||'{}'),client=await pool.connect();try{await client.query('BEGIN');let s=(await client.query('SELECT data FROM ninja_state WHERE id=1 FOR UPDATE')).rows[0].data;let p=s.players.find(x=>x.id===b.token),host=!!process.env.HOST_PIN&&b.pin===process.env.HOST_PIN;let result={};switch(b.action){case 'join':if(s.ended)throw Error('Game ended');let name=String(b.name||'').trim().slice(0,40);if(!name)throw Error('Enter your name');if(s.players.some(x=>x.name.toLowerCase()===name.toLowerCase()))throw Error('Name already taken; use a nickname');if(s.players.length>=150)throw Error('Game full');p={id:token(),name,status:'waiting',kills:0,target:null,mission:null};s.players.push(p);if(s.started)insert(s,p);result.token=p.id;break;case 'start':if(!host)throw Error('Incorrect host PIN');if(s.started||s.ended)throw Error('Already started or ended');if(s.players.filter(x=>x.status==='waiting').length<2)throw Error('Need at least two players');s.started=true;for(let x of s.players.filter(x=>x.status==='waiting'))insert(s,x);break;case 'claim':if(s.ended||p?.status!=='alive'||!p.target)throw Error('No active target');if(!s.pending.some(q=>q.from===p.id))s.pending.push({id:token(),from:p.id,to:p.target});break;case 'confirm':case 'deny':if(s.ended||!p)throw Error('Game unavailable');let q=s.pending.find(x=>x.id===b.id&&x.to===p.id);if(!q)throw Error('Request no longer valid');let hunter=s.players.find(x=>x.id===q.from);if(b.action==='confirm'){if(hunter?.status!=='alive'||p.status!=='alive'||hunter.target!==p.id)throw Error('Assignment changed');hunter.kills++;remove(s,p,'eliminated')}else s.pending=s.pending.filter(x=>x.id!==q.id);break;case 'leave':if(!p)throw Error('Not signed in');if(p.status==='alive'||p.status==='waiting')remove(s,p,'left');break;case 'remove':if(!host)throw Error('Incorrect host PIN');let x=s.players.find(x=>x.id===b.id);if(x&&(x.status==='alive'||x.status==='waiting'))remove(s,x,'left');break;case 'end':if(!host)throw Error('Incorrect host PIN');s.ended=true;s.pending=[];break;case 'reset':if(!host||b.confirm!=='RESET')throw Error('Not authorized');s=fresh();p=null;break;case 'host':if(!host)throw Error('Incorrect host PIN');break;case 'state':break;default:throw Error('Invalid action')}await client.query('UPDATE ninja_state SET data=$1 WHERE id=1',[JSON.stringify(s)]);await client.query('COMMIT');res.end(JSON.stringify({...view(s,p,host),...result,host}));}catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}}
-const page=String.raw`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>Secret Ninja</title><style>*{box-sizing:border-box}body{margin:auto;max-width:520px;padding:25px;background:#101116;color:#f4f4f5;font:16px system-ui}h1{letter-spacing:.12em;font-size:32px;margin-bottom:0}small,.muted{color:#a1a1aa}section{background:#1b1d25;border:1px solid #34343f;padding:20px;border-radius:16px;margin:18px 0}button,input{font:inherit;padding:13px;border-radius:9px;width:100%;margin:5px 0}button{background:#b91c1c;color:white;border:0;font-weight:bold;cursor:pointer}button.alt{background:#30323b}input{background:#111;color:white;border:1px solid #555}h2{color:#fca5a5}#err{color:#fca5a5;min-height:20px}.line{padding:9px 0;border-bottom:1px solid #333}details{margin:20px 0}button:disabled{opacity:.5}</style></head><body><small>CLASSIFIED // PARTY GAME</small><h1>SECRET NINJA</h1><p class="muted">Everyone is a suspect. Trust no one.</p><div id="err" role="alert"></div><div id="app"></div><details id="rules"><summary>Game rules</summary><p>Join with your name. Secretly get your target to complete your mission. Do not reveal the assignment or ask them to repeat a secret word. Once successful, quietly tell them they are out and request confirmation. When they confirm, you inherit their mission and target. No coercion, unsafe actions or unwanted contact. Eliminated players keep secrets. The host ends the game.</p></details><details id="host"><summary>Host controls</summary><input id="pin" type="password" placeholder="Host PIN" autocomplete="off"><button class="alt" id="hostLogin">Unlock host controls</button><div id="admin"></div></details><script>
-let tok=localStorage.getItem('ninja-token')||'',pin='',busy=false;const $=x=>document.getElementById(x);const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let last='',lastAdmin='';
-async function call(action,extra={}){if(busy)return;busy=true;try{let r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token:tok,pin,...extra})});let s=await r.json();if(!r.ok)throw Error(s.error);if(s.token){tok=s.token;localStorage.setItem('ninja-token',tok)}if(action==='reset'){tok='';localStorage.removeItem('ninja-token')}render(s);$('err').textContent=''}catch(e){$('err').textContent=e.message}finally{busy=false}}
-function render(s){let m=s.me,h='<p class="muted">'+s.alive+' active / '+s.joined+' joined</p>';if(s.ended)h+='<section><h2>Game over</h2>Congratulations to the survivors and top assassins!</section>';else if(!m)h+='<section><h2>Join the game</h2><form id="join"><input id="name" maxlength="40" placeholder="Your name" required><button>Receive my mission</button></form></section>';else{h+='<section><small>'+esc(m.name)+' // '+esc(m.status.toUpperCase())+'</small>';if(m.status==='waiting')h+='<h2>Awaiting game start</h2>';if(m.status==='alive'){if(m.target)h+='<p>YOUR TARGET</p><h2>'+esc(m.target)+'</h2><p>YOUR MISSION</p><h3>'+esc(m.mission)+'</h3><button data-act="claim" '+(m.request?'disabled':'')+'>'+(m.request?'Awaiting confirmation':'Request elimination')+'</button>';else h+='<h2>Last ninja standing (for now)</h2><p>New arrivals may still join.</p>';for(let q of m.incoming)h+='<section><b>'+esc(q.name)+' claims an elimination.</b><p>Confirm only if you completed their secret mission.</p><button data-act="confirm" data-id="'+q.id+'">Confirm — I am out</button><button class="alt" data-act="deny" data-id="'+q.id+'">Dispute</button></section>'}if(m.status==='eliminated')h+='<h2>You are out.</h2>Keep their identity secret.';h+='<p>Confirmed eliminations: '+m.kills+'</p>';if(['alive','waiting'].includes(m.status))h+='<button class="alt" data-act="leave">Leave game</button>';h+='</section>'}h+='<section><h3>Leaderboard</h3>'+s.board.map(x=>'<div class="line">'+esc(x.name)+' — '+x.kills+(s.ended?' ('+esc(x.status)+')':'')+'</div>').join('')+'</section>';if(h!==last){let old=$('name')?.value||'';$('app').innerHTML=h;last=h;if($('name'))$('name').value=old}let a=s.host?'<button data-act="start" '+(s.started||s.ended?'disabled':'')+'>Start game</button><button data-act="end" '+(s.ended?'disabled':'')+'>End game</button>'+s.board.filter(x=>['waiting','alive'].includes(x.status)).map(x=>'<div class="line">'+esc(x.name)+' <button class="alt" data-act="remove" data-id="'+x.id+'">Remove player</button></div>').join('')+'<button class="alt" data-act="reset">Reset game</button>':'';if(a!==lastAdmin){$('admin').innerHTML=a;lastAdmin=a}}
-document.addEventListener('submit',e=>{if(e.target.id==='join'){e.preventDefault();call('join',{name:$('name').value})}});document.addEventListener('click',e=>{let b=e.target.closest('[data-act]');if(!b)return;let action=b.dataset.act;if(['leave','end','remove','reset'].includes(action)&&!confirm('Confirm '+action+'?'))return;call(action,{id:b.dataset.id,confirm:'RESET'})});$('hostLogin').onclick=()=>{pin=$('pin').value;call('host')};call('state');setInterval(()=>{if(!document.hidden)call('state')},4000);
-</script></body></html>`;
-const server=http.createServer(async(req,res)=>{res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');try{if(req.url==='/api'&&req.method==='POST'){res.setHeader('Content-Type','application/json');await api(req,res)}else if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(page)}else{res.statusCode=404;res.end('Not found')}}catch(e){res.statusCode=400;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({error:e.message||'Request failed'}))}});init().then(()=>server.listen(process.env.PORT||3000,'0.0.0.0')).catch(e=>{console.error(e);process.exit(1)});
+'use strict';
+const http = require('node:http');
+const crypto = require('node:crypto');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { gzipSync } = require('node:zlib');
+const { applyAction, view } = require('./game');
+const { PostgresStore, MemoryStore } = require('./store');
+const RELEASE = '2.0.0';
+const MAX_BODY = 16 * 1024;
+const STATIC = new Map([
+  ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/index.html', ['index.html', 'text/html; charset=utf-8']],
+  ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
+  ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+  ['/icon.svg', ['icon.svg', 'image/svg+xml']],
+  ['/favicon.ico', ['icon.svg', 'image/svg+xml']],
+]);
+class HttpError extends Error {
+  constructor(message, statusCode = 400, code = 'INVALID_REQUEST') {
+    super(message); this.statusCode = statusCode; this.code = code;
+  }
+}
+function sameSecret(actual, expected) {
+  if (typeof actual !== 'string' || typeof expected !== 'string' || !expected) return false;
+  return crypto.timingSafeEqual(
+    crypto.createHash('sha256').update(actual).digest(),
+    crypto.createHash('sha256').update(expected).digest()
+  );
+}
+// Allow 150 guests to share party Wi-Fi; stricter budgets only for failed login.
+class RateLimiter {
+  constructor() { this.buckets = new Map(); this.nextSweep = 0; }
+  take(key, limit, period) {
+    const now = Date.now();
+    if (now >= this.nextSweep) {
+      for (const [k, v] of this.buckets) if (v.until <= now) this.buckets.delete(k);
+      this.nextSweep = now + 60000;
+    }
+    let b = this.buckets.get(key);
+    if (!b || b.until <= now) { b = { count: 0, until: now + period }; this.buckets.set(key, b); }
+    if (++b.count > limit) throw new HttpError('Too many attempts. Please wait a minute and try again.', 429, 'RATE_LIMIT');
+  }
+}
+function securityHeaders(res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+}
+function json(res, data, status = 200) {
+  if (res.destroyed || res.writableEnded) return;
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  send(res, Buffer.from(JSON.stringify(data)));
+}
+function send(res, buffer) {
+  res.setHeader('Vary', 'Accept-Encoding');
+  if (buffer.length > 1024 && /(?:^|,)\s*gzip\s*(?:,|;|$)/i.test(res.req?.headers['accept-encoding'] || '')) {
+    buffer = gzipSync(buffer, { level: 4 });
+    res.setHeader('Content-Encoding', 'gzip');
+  }
+  res.setHeader('Content-Length', buffer.length);
+  res.end(res.req?.method === 'HEAD' ? undefined : buffer);
+}
+async function parseBody(req) {
+  if (!/^application\/json(?:\s*;|\s*$)/i.test(req.headers['content-type'] || ''))
+    throw new HttpError('Please refresh the page and try again.', 415, 'CONTENT_TYPE');
+  if (Number(req.headers['content-length']) > MAX_BODY) throw new HttpError('This request is too large.', 413, 'BODY_TOO_LARGE');
+  let bytes = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    bytes += chunk.length;
+    if (bytes > MAX_BODY) throw new HttpError('This request is too large.', 413, 'BODY_TOO_LARGE');
+    chunks.push(chunk);
+  }
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw new HttpError('The request could not be read. Please try again.', 400, 'INVALID_JSON'); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError('Invalid request. Please refresh the page.');
+  for (const key of ['action', 'token', 'pin', 'requestId', 'gameId', 'assignmentVersion', 'id', 'name', 'recoveryCode', 'confirm']) {
+    if (body[key] !== undefined && (typeof body[key] !== 'string' || body[key].length > 512))
+      throw new HttpError('Invalid request. Please refresh the page.', 400, 'INVALID_FIELD');
+  }
+  return body;
+}
+function createServer({ store, hostPin, rateLimit = true, publicDir = path.join(__dirname, 'public'), logger = console } = {}) {
+  if (!store) throw new Error('A game store is required.');
+  const limiter = new RateLimiter();
+  const assets = new Map();
+  const server = http.createServer(async (req, res) => {
+    securityHeaders(res);
+    try {
+      const url = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        if (url.pathname === '/health') {
+          await store.ping();
+          return json(res, { ok: true, release: RELEASE });
+        }
+        const asset = STATIC.get(url.pathname);
+        if (!asset) return json(res, { error: 'Page not found.', code: 'NOT_FOUND' }, 404);
+        if (!assets.has(asset[0])) assets.set(asset[0], await fs.readFile(path.join(publicDir, asset[0])));
+        res.setHeader('Content-Type', asset[1]);
+        return send(res, assets.get(asset[0]));
+      }
+      if (url.pathname !== '/api') return json(res, { error: 'Page not found.', code: 'NOT_FOUND' }, 404);
+      if (req.method !== 'POST') {
+        res.setHeader('Allow', 'POST');
+        return json(res, { error: 'Use the game controls to perform this action.', code: 'METHOD_NOT_ALLOWED' }, 405);
+      }
+      // No cookies: tokens/PINs travel only in explicitly authorized JSON requests.
+      if (req.headers['sec-fetch-site'] === 'cross-site') throw new HttpError('Open the game directly to continue.', 403, 'ORIGIN');
+      if (req.headers.origin) {
+        let origin;
+        try { origin = new URL(req.headers.origin); } catch { throw new HttpError('Invalid request origin.', 403, 'ORIGIN'); }
+        if (origin.host !== req.headers.host || !['http:', 'https:'].includes(origin.protocol))
+          throw new HttpError('Open the game directly to continue.', 403, 'ORIGIN');
+      }
+      const body = await parseBody(req);
+      const ip = String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      const host = sameSecret(body.pin, hostPin);
+      if (rateLimit) {
+        limiter.take('traffic:' + ip, 6000, 60000);
+        if (body.pin && !host) {
+          limiter.take('host-global', 40, 60000);
+          limiter.take('host:' + ip, 12, 60000);
+        }
+        if (body.action === 'recover') {
+          limiter.take('recover-global', 240, 60000);
+          limiter.take('recover:' + ip, 30, 60000);
+        }
+        if (body.action === 'join') limiter.take('join:' + ip, 240, 60000);
+        if (!['state', 'host', 'join', 'recover'].includes(body.action)) {
+          const who = crypto.createHash('sha256').update(body.token || ip).digest('hex');
+          limiter.take('action:' + who, 120, 60000);
+        }
+      }
+      if (body.action === 'host' && !host) throw new HttpError('That host password did not match. Please try again.', 403, 'HOST_REQUIRED');
+      let result;
+      if (body.action === 'state' || body.action === 'host') {
+        result = view(await store.read(), body.token, { host });
+      } else {
+        result = await store.update((state) => {
+          const out = applyAction(state, body, { host, now: Date.now() });
+          const extra = out.extra || {};
+          // Host recovery for someone else must not overwrite the host's identity.
+          const ownToken = ['join', 'recover'].includes(body.action) && extra.token ? extra.token : body.token;
+          return { ...view(state, ownToken, { host }), ...extra, ...(out.message ? { message: out.message } : {}) };
+        }, { archiveReason: body.action === 'reset' ? 'host-reset' : null });
+      }
+      return json(res, { ...result, release: RELEASE, serverTime: new Date().toISOString() });
+    } catch (error) {
+      const status = error.statusCode >= 400 && error.statusCode <= 499 ? error.statusCode : 503;
+      if (status === 429 || status === 503) res.setHeader('Retry-After', status === 429 ? '60' : '5');
+      if (status === 503) logger.error('Game request temporarily unavailable', { code: error.code || 'INTERNAL' });
+      return json(res, {
+        error: status === 503 ? 'The game is reconnecting. Your progress is saved. Please try again shortly.' : error.message,
+        code: status === 503 ? 'TEMPORARILY_UNAVAILABLE' : (error.code || 'INVALID_REQUEST'),
+      }, status);
+    }
+  });
+  server.requestTimeout = 15000;
+  server.headersTimeout = 10000;
+  server.keepAliveTimeout = 5000;
+  return server;
+}
+async function main() {
+  const dev = process.env.NINJA_DEV_MEMORY === '1' && !process.env.RENDER;
+  if (!dev && (!process.env.DATABASE_URL || !process.env.HOST_PIN)) throw new Error('DATABASE_URL and HOST_PIN must be configured.');
+  const store = dev ? new MemoryStore() : new PostgresStore({ connectionString: process.env.DATABASE_URL });
+  await store.init();
+  const server = createServer({ store, hostPin: process.env.HOST_PIN || (dev ? 'local-practice-only' : '') });
+  server.listen(Number(process.env.PORT) || 3000, '0.0.0.0', () => console.log("Dillon's Secret Ninja " + RELEASE + ' ready'));
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return; stopping = true;
+    const timeout = setTimeout(() => process.exit(1), 25000).unref();
+    server.close(async () => { await store.close(); clearTimeout(timeout); process.exit(0); });
+    server.closeIdleConnections();
+  };
+  process.on('SIGTERM', stop); process.on('SIGINT', stop);
+}
+if (require.main === module) main().catch(error => {
+  console.error('Startup failed', { code: error.code || 'CONFIGURATION' }); process.exitCode = 1;
+});
+module.exports = { createServer, sameSecret, RateLimiter, RELEASE };

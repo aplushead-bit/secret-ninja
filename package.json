@@ -1,10 +1,23 @@
 {
   "name": "secret-ninja",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Dillon's Secret Ninja — an accessible, live multiplayer party game",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test test/game.test.js test/http.test.js test/store.test.js",
+    "test:browser": "node --test test/browser.test.js",
+    "dev": "NINJA_DEV_MEMORY=1 node server.js"
   },
   "dependencies": {
-    "pg": "^8.13.0"
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "axe-core": "4.14.1",
+    "playwright": "1.66.0"
   }
 }
