@@ -140,7 +140,13 @@ Recommended party preparation:
 6. If the network or provider is unavailable, pause real-world eliminations until phones reconnect.
 7. If the party is after January 11, replace or migrate the database before using this deployment.
 
-The QA process used isolated test data and did not reset the live party. Hosted health, frontend, and state responses should be checked against the deployed release after publication. The public URL and original QR code remain the same.
+The QA process used isolated test data and did not reset the live party. The public URL and original QR code remain the same.
+
+### Hosted verification completed
+
+The final application commit e967b4ee8b8c258ff7aeafa0c5f892dc0e4c70e2 became live on December 12, 2026. Render's build log confirms Node.js 24.24.0 and the running process reports release 2.0.0. The public health endpoint and state API returned HTTP 200; the database-backed lobby was unstarted with zero guests, and the API reported 230 missions. Downloaded HTML, JavaScript, and CSS matched the tested local files byte-for-byte. The public page was also inspected in a separate browser: the branded title, labeled join form, Connected status, rules, and accessibility controls were present. The hosting service and database were both verified on the free plan.
+
+The full multiplayer scenarios were run in isolated local browser sessions and HTTP tests; production verification did not add or eliminate live players.
 
 ## References
 
